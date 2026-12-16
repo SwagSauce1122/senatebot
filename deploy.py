@@ -78,8 +78,8 @@ def ask_yes_no(question: str) -> bool:
         else:
             print("Please enter Y or N.")
 
-def install_systemd_service(root_run_dir_path: str, user: str):
-    subprocess.run(["sudo", "python3", "systemd-service-utility.py", "--install", root_run_dir_path, user], check=True)
+def install_systemd_service(root_run_dir_path: str, user: str, env_path: str):
+    subprocess.run(["sudo", "python3", "systemd-service-utility.py", "--install", root_run_dir_path, user, env_path], check=True)
 
 def stop_systemd_service():
     subprocess.run(["sudo", "python3", "systemd-service-utility.py", "--stop"], check=True)

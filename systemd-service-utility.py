@@ -48,7 +48,7 @@ def install_service(root_run_dir_path: str, user: str, env_path: str) -> bool:
     FILEservice.write(data)
     FILEservice.close()
     os.rename(SERVICE_NAME+".tmp", "/etc/systemd/system/"+SERVICE_NAME)
-    print(SERVICE_NAME+".tmp" -> "/etc/systemd/system/+"SERVICE_NAME)
+    print(SERVICE_NAME+".tmp -> /etc/systemd/system/"+SERVICE_NAME)
     return True
 
 def enable_service():
@@ -71,7 +71,7 @@ group = parser.add_mutually_exclusive_group(required=True)
 group.add_argument('--start', action='store_true', help='Start the service')
 group.add_argument('--stop', action='store_true', help='Stop the service')
 group.add_argument('--enable', action='store_true', help='Enable the service')
-group.add_argument('--install', nargs=2, metavar=('ARG1', 'ARG2'), help='Install the service')
+group.add_argument('--install', nargs=3, metavar=('ARG1', 'ARG2', 'ARG3'), help='Install the service')
 
 args = parser.parse_args()
 
@@ -82,5 +82,5 @@ elif args.stop:
 elif args.enable:
     enable_service()
 elif args.install:
-    arg1, arg2 = args.install
-    install_service(arg1, arg2)
+    arg1, arg2, arg3 = args.install
+    install_service(arg1, arg2, arg3)
