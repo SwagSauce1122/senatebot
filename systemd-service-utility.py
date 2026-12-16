@@ -65,11 +65,21 @@ def start_service():
     print("Starting the service...")
     subprocess.run(["sudo", "systemctl", "start", SERVICE_NAME], check=True)
 
+def daemon_reload():
+    print("Daemon-reload...")
+    subprocess.run(["sudo", "systemctl", "daemon-reload"], check=True)
+    
+def restart_service():
+    stop_service()
+    daemon_reload()
+    start_service()
+
     
 parser = argparse.ArgumentParser(description="senatebot Service helper (for elevated priveleges)")
 group = parser.add_mutually_exclusive_group(required=True)
 group.add_argument('--start', action='store_true', help='Start the service')
 group.add_argument('--stop', action='store_true', help='Stop the service')
+group.add_argument('--restart', action='store_true', help='Restart the service')
 group.add_argument('--enable', action='store_true', help='Enable the service')
 group.add_argument('--install', nargs=3, metavar=('ARG1', 'ARG2', 'ARG3'), help='Install the service')
 
@@ -79,6 +89,8 @@ if args.start:
     start_service()
 elif args.stop:
     stop_service()
+elif args.restart:
+    restart_service()
 elif args.enable:
     enable_service()
 elif args.install:

@@ -87,6 +87,9 @@ def stop_systemd_service():
 def start_systemd_service():
     subprocess.run(["sudo", "python3", "systemd-service-utility.py", "--start"], check=True)
 
+def restart_systemd_service():
+    subprocess.run(["sudo", "python3", "systemd-service-utility.py", "--restart"], check=True)
+
 def enable_systemd_service():
     subprocess.run(["sudo", "python3", "systemd-service-utility.py", "--enable"], check=True)
     
@@ -124,7 +127,7 @@ def read_and_format_config(conf_path: str) -> dict[str, str]:
     data = {}
 
     # Env file path
-    data["env_file_path"] = os.path.expanduser(config_json_obj[g_run_dir_path])
+    data["env_file_path"] = os.path.expanduser(config_json_obj[g_env_file_path])
     
     #Step 1: Determine running directory AKA bot root
     data["root_run_dir_path"] = os.path.expanduser(config_json_obj[g_run_dir_path])
@@ -225,7 +228,7 @@ def install_bot(conf_path: str):
         install_systemd_service(root_run_dir_path, g_user, env_file_path)
         if ask_yes_no("Would you like to enable and start the service?") is True:
             enable_systemd_service()
-            start_systemd_service()
+            restart_systemd_service()
                 
         elif False:
             print("There was an issue installing the SystemD service.")
@@ -306,8 +309,7 @@ def update_bot(conf_path: str):
     
     print(f"Updated to commit: {get_current_commit_hash()}\nBot has been updated successfully.")
     if ask_yes_no("Would you like to restart the service?") is True:
-        stop_systemd_service()
-        start_systemd_service()
+        restart_systemd_service()
     
 
 parser = argparse.ArgumentParser(description="Bot tool")
@@ -319,6 +321,7 @@ group.add_argument('--update', action='store_true', help="Run update")
 group.add_argument('--usage', action='store_true', help="A more in depth explanation of the options.")
 group.add_argument('--stopservice', action='store_true', help="Stop service")
 group.add_argument('--startservice', action='store_true', help="Start service")
+group.add_argument('--restartservice', action='store_true', help="Restart service")
 
 args = parser.parse_args()
 
@@ -327,6 +330,9 @@ if args.stopservice:
     sys.exit(0)
 if args.startservice:
     start_systemd_service()
+    sys.exit(0)
+if args.restartservice:
+    restart_systemd_service()
     sys.exit(0)
 
 if args.usage:
