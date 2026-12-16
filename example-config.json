@@ -1,0 +1,6 @@
+{
+	"env_file_path": "/path/to/your/env/file",
+	"run_dir_path": "/path/to/your/senatebot_run_directory",
+	"sqlite3_db_path": "/path/to/your/sqlite_database_file.db",
+	"sqlite3_no_db_path": "false"
+}

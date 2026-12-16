@@ -22,7 +22,7 @@
 import sqlite3
 import time
 
-DATABASE_NAME = "senate.db"
+DATABASE_NAME = "__YOUR_DATABASE_PATH__"
 
 # Maximum voting inactivity before a bill closes
 VOTING_TIMEOUT = 12 * 60 * 60

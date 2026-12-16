@@ -1,3 +1,6 @@
+Original Author: Cheeez99
+Maintainer: SwagSauce1122
+
 # SenateBot
 
 SenateBot is a Python Discord bot for managing independent voting bodies (senates). Senators can propose bills and vote Yea, Nay, or Abstain. Each senate has its own membership role, posting channel, and bill numbering. Voting closes automatically after 12 hours without a new or changed vote.

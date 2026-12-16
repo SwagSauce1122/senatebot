@@ -49,6 +49,7 @@ from database import (
 from voting import VotingView, build_bill_embed, vote_lock
 
 # Load and validate the Discord bot token
+COMMIT = '__VERSION__'
 load_dotenv()
 TOKEN = os.getenv("DISCORD_TOKEN")
 
@@ -1209,6 +1210,10 @@ async def on_app_command_error(
 @bot.tree.command(name='ping', description="Check if SenateBot is responding.")
 async def ping(interaction: discord.Interaction):
     await interaction.response.send_message("Pong!")
+
+@bot.tree.command(name="version", description="bot version")
+async def ver(interaction: discord.Interaction):
+    await interaction.response.send_message(f"Version: {COMMIT}")
 
 # Initialize the database and start the bot
 initialize_database()
