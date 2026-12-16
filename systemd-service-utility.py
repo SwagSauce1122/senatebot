@@ -27,7 +27,7 @@ import os
 import subprocess
 
 SERVICE_NAME = "senatebot.service"
-def install_service(root_run_dir_path: str, user: str) -> bool:
+def install_service(root_run_dir_path: str, user: str, env_path: str) -> bool:
 
     print(f"Elevated privelege to user: {getpass.getuser()}")
     print("Installing the service.")
@@ -43,6 +43,7 @@ def install_service(root_run_dir_path: str, user: str) -> bool:
     data = data.replace("__USER__", user)
     data = data.replace("__EXEC_START__", ExecStart)
     data = data.replace("__ROOT_RUN_DIR__", WorkingDirectory)
+    data = data.replace("__ENV_FILE__", env_path)
     FILEservice = open(SERVICE_NAME+".tmp", "w")
     FILEservice.write(data)
     FILEservice.close()

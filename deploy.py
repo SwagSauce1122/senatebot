@@ -62,69 +62,11 @@ def is_db_empty(db_connection: sqlite3.Connection) -> bool:
     else:
         return False
 
-
-def initialize_db_tables(db_connection: sqlite3.Connection):
-    db_cursor = db_connection.cursor()
-    db_cursor.execute("PRAGMA foreign_keys = ON;")
-    db_cursor.execute("""
-    CREATE TABLE IF NOT EXISTS guilds (
-        guild_id TEXT PRIMARY KEY,
-        guild_name TEXT NOT NULL,
-        guild_size INTEGER DEFAULT 0,
-        bot_is_enabled BOOLEAN DEFAULT 1,
-        max_triggers INTEGER DEFAULT 50 CHECK (max_triggers BETWEEN 1 AND 50),
-        owner_id TEXT,
-        joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    );
-    """)
-
-    # 2. Reactions / Triggers Table
-    db_cursor.execute("""
-    CREATE TABLE IF NOT EXISTS reactions (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        guild_id TEXT NOT NULL,
-        trigger_phrase TEXT NOT NULL,
-        response_phrase TEXT NOT NULL,
-        FOREIGN KEY (guild_id) REFERENCES guilds(guild_id) ON DELETE CASCADE,
-        UNIQUE(guild_id, trigger_phrase)
-    );
-    """)
-
-    db_cursor.execute("""
-    CREATE TRIGGER IF NOT EXISTS add_default_reaction_on_guild_insert
-    AFTER INSERT ON guilds
-    BEGIN
-        INSERT OR IGNORE INTO reactions (guild_id, trigger_phrase, response_phrase)
-        VALUES (NEW.guild_id, 'nuts', '<:nuts:1424932626023841893>');
-    END;
-    """)
-
-    db_cursor.execute("""
-    CREATE TABLE ignored_channels (
-    channel_id TEXT NOT NULL,
-    guild_id TEXT NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (guild_id, channel_id),
-    FOREIGN KEY (guild_id) REFERENCES guilds(guild_id) ON DELETE CASCADE
-    );
-    """)
-    
-    db_connection.commit()
-    print_debug("initialize_db_tables: Database initialized.")
-    
     
 def create_db_sqlite3(path: str) -> bool:
     db_connection = sqlite3.connect(path);
-    if is_db_empty(db_connection) == True:
-        initialize_db_tables(db_connection)
-        db_connection.close()
-        print_debug("create_db_sqlite3: Database initialized.")
-        return True
-    else:
-        db_connection.close()
-        print_debug("create_db_sqlite3: Nothing done. Database already exists.")
-        return False
-    
+    print_debug("create_db_sqlite3: Database initialized.")
+    db_connection.close()
 
 def ask_yes_no(question: str) -> bool:
     while True:
@@ -280,7 +222,7 @@ def install_bot(conf_path: str):
     FILEinstalled2.close()
     FILEinstalled3.close()
     if ask_yes_no("Do you want to install the bot as a SystemD service?") is True:
-        install_systemd_service(root_run_dir_path, g_user)
+        install_systemd_service(root_run_dir_path, g_user, env_file_path)
         if ask_yes_no("Would you like to enable and start the service?") is True:
             enable_systemd_service()
             start_systemd_service()
