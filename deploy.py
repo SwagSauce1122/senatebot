@@ -185,11 +185,11 @@ def install_bot(conf_path: str):
     
     timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     os.rename(root_run_dir_path+"/"+mainpy, directory_paths[1]+"/main"+timestamp+".py")
-    shutil.copyfile(mainpy, root_run_dir_path+"/"+g_bot_src)
+    shutil.copyfile(mainpy, root_run_dir_path+"/"+mainpy)
     os.rename(root_run_dir_path+"/"+databasepy, directory_paths[1]+"/database"+timestamp+".py")
-    shutil.copyfile(databasepy, root_run_dir_path+"/"+g_bot_src)
+    shutil.copyfile(databasepy, root_run_dir_path+"/"+databasepy)
     os.rename(root_run_dir_path+"/"+votingpy, directory_paths[1]+"/voting"+timestamp+".py")
-    shutil.copyfile(votingpy, root_run_dir_path+"/"+g_bot_src)
+    shutil.copyfile(votingpy, root_run_dir_path+"/"+votingpy)
     # Horrible code, or not, idk man :(
 
     # 1: main.py
@@ -268,11 +268,11 @@ def update_bot(conf_path: str):
     
     timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     os.rename(root_run_dir_path+"/"+mainpy, directory_paths[1]+"/main"+timestamp+".py")
-    shutil.copyfile(mainpy, root_run_dir_path+"/"+g_bot_src)
+    shutil.copyfile(mainpy, root_run_dir_path+"/"+mainpy)
     os.rename(root_run_dir_path+"/"+databasepy, directory_paths[1]+"/database"+timestamp+".py")
-    shutil.copyfile(databasepy, root_run_dir_path+"/"+g_bot_src)
+    shutil.copyfile(databasepy, root_run_dir_path+"/"+databasepy)
     os.rename(root_run_dir_path+"/"+votingpy, directory_paths[1]+"/voting"+timestamp+".py")
-    shutil.copyfile(votingpy, root_run_dir_path+"/"+g_bot_src)
+    shutil.copyfile(votingpy, root_run_dir_path+"/"+votingpy)
     
     # 1: main.py
     # 2: database.py
