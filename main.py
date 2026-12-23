@@ -45,7 +45,9 @@ from database import (
     get_bill_id,
     get_expired_bills,
     get_bill_deadline,
+    get_senate_bill_counts,
     delete_senate,
+    delete_senate_with_bills,
     delete_unpublished_bill
 )
 from voting import VotingView, build_bill_embed, vote_lock
@@ -73,7 +75,7 @@ bot.tree.add_command(senate_group)
 # Group all bill management commands together
 bill_group = app_commands.Group(
     name="bill",
-    description="Create and manage senate bills."
+    description="Create and manage senate nuts."
 )
 
 bot.tree.add_command(bill_group)
@@ -237,7 +239,7 @@ async def senate_setmodrole(
 @app_commands.describe(
     name="The name of the senate.",
     role="The role assigned to senators.",
-    channel="The channel where bills will be posted."
+    channel="The channel where nuts will be posted."
 )
 async def senate_create(
     interaction: discord.Interaction,
@@ -413,8 +415,8 @@ async def senate_rename(
     # Display the results of the rename
     await interaction.followup.send(
         f"**{old_name}** has been renamed to **{new_name}**.\n"
-        f"Bills updated: {updated}\n"
-        f"Bills unable to update: {failed}"
+        f"Nuts updated: {updated}\n"
+        f"Nuts unable to update: {failed}"
     )
 
 # Suggest all senates for administrator commands
@@ -456,7 +458,7 @@ senate_rename.autocomplete("senate_id")(
 @app_commands.describe(
     senate_id="Select the senate to edit.",
     role="The new senator role.",
-    channel="The new channel for future bills."
+    channel="The new channel for future nuts."
 )
 async def senate_edit(
     interaction: discord.Interaction,
@@ -563,10 +565,282 @@ senate_edit.autocomplete("senate_id")(
     admin_senate_autocomplete
 )
 
-# Allow moderators to safely delete an empty senate
+# Final typed confirmation modal (layer 3 of 3) for deleting a senate with bills
+class DeleteSenateFinalModal(discord.ui.Modal, title="Final Confirmation (3/3)"):
+    confirm_name = discord.ui.TextInput(
+        label="Type the exact senate name to confirm",
+        required=True,
+        max_length=100
+    )
+
+    def __init__(self, parent_view: "DeleteSenateConfirmView"):
+        super().__init__()
+        self.parent_view = parent_view
+        self.confirm_name.placeholder = parent_view.senate_name[:100]
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if self.parent_view.finished:
+            await interaction.response.send_message(
+                "This deletion confirmation is no longer active.",
+                ephemeral=True
+            )
+            return
+
+        if not is_moderator(interaction):
+            await interaction.response.send_message(
+                "You do not have permission to use this command.",
+                ephemeral=True
+            )
+            return
+
+        if self.confirm_name.value.strip() != self.parent_view.senate_name:
+            self.parent_view.finished = True
+            self.parent_view.disable_all_items()
+            if self.parent_view.message is not None:
+                try:
+                    await self.parent_view.message.edit(
+                        embed=discord.Embed(
+                            title="Deletion Cancelled",
+                            description=(
+                                f"Confirmation name did not match "
+                                f"**{self.parent_view.senate_name}**."
+                            ),
+                            color=discord.Color.dark_gray()
+                        ),
+                        view=self.parent_view
+                    )
+                except discord.HTTPException:
+                    pass
+
+            await interaction.response.send_message(
+                f"Confirmation name did not match "
+                f"**{self.parent_view.senate_name}**. Deletion cancelled.",
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none()
+            )
+            return
+
+        self.parent_view.finished = True
+        self.parent_view.disable_all_items()
+
+        await interaction.response.defer(ephemeral=True)
+
+        async with vote_lock:
+            senate = get_senate(
+                self.parent_view.guild_id,
+                self.parent_view.senate_id
+            )
+
+            if senate is None:
+                deleted = False
+                bills_deleted = 0
+                open_bills_deleted = 0
+                votes_deleted = 0
+                missing = True
+            else:
+                missing = False
+                (
+                    deleted,
+                    bills_deleted,
+                    open_bills_deleted,
+                    votes_deleted
+                ) = delete_senate_with_bills(
+                    self.parent_view.guild_id,
+                    self.parent_view.senate_id
+                )
+
+        if self.parent_view.message is not None:
+            try:
+                if deleted:
+                    status_embed = discord.Embed(
+                        title="Senate Deleted",
+                        description=(
+                            f"**{self.parent_view.senate_name}** has been "
+                            "permanently deleted."
+                        ),
+                        color=discord.Color.dark_red()
+                    )
+                else:
+                    status_embed = discord.Embed(
+                        title="Deletion Aborted",
+                        description="That senate no longer exists.",
+                        color=discord.Color.dark_gray()
+                    )
+                await self.parent_view.message.edit(
+                    embed=status_embed,
+                    view=self.parent_view
+                )
+            except discord.HTTPException:
+                pass
+
+        if missing or not deleted:
+            await interaction.followup.send(
+                "That senate no longer exists.",
+                allowed_mentions=discord.AllowedMentions.none()
+            )
+            return
+
+        await interaction.followup.send(
+            f"**{self.parent_view.senate_name}** has been permanently deleted.\n"
+            f"Nuts deleted: {bills_deleted} ({open_bills_deleted} active)\n"
+            f"Votes deleted: {votes_deleted}",
+            allowed_mentions=discord.AllowedMentions.none()
+        )
+
+
+# Two-button confirmation view (layers 1 and 2 of 3) before the final modal
+class DeleteSenateConfirmView(discord.ui.View):
+    def __init__(
+        self,
+        guild_id: int,
+        senate_id: int,
+        senate_name: str,
+        invoker_id: int,
+        total_bills: int,
+        open_bills: int,
+        total_votes: int
+    ):
+        super().__init__(timeout=60)
+        self.guild_id = guild_id
+        self.senate_id = senate_id
+        self.senate_name = senate_name
+        self.invoker_id = invoker_id
+        self.total_bills = total_bills
+        self.open_bills = open_bills
+        self.total_votes = total_votes
+        self.stage = 1
+        self.finished = False
+        self.message = None
+
+    def disable_all_items(self):
+        for child in self.children:
+            child.disabled = True
+
+    def build_stage_embed(self):
+        if self.stage == 1:
+            return discord.Embed(
+                title="Confirm Senate Deletion (1/3)",
+                description=(
+                    f"**{self.senate_name}** contains **{self.total_bills}** "
+                    f"nut(s) (**{self.open_bills}** active) and "
+                    f"**{self.total_votes}** vote(s).\n\n"
+                    "Deleting it will permanently remove this senate, all of "
+                    "its nuts, and all associated votes from the database."
+                ),
+                color=discord.Color.orange()
+            )
+
+        return discord.Embed(
+            title="Are You Really Sure? (2/3)",
+            description=(
+                f"This action **cannot be undone**. You are about to "
+                f"permanently delete **{self.senate_name}** along with "
+                f"**{self.total_bills}** nut(s) (**{self.open_bills}** active) "
+                f"and **{self.total_votes}** vote(s).\n\n"
+                "Click **Yes, I Understand (2/3)** to proceed to the final "
+                "typed confirmation."
+            ),
+            color=discord.Color.red()
+        )
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.invoker_id:
+            await interaction.response.send_message(
+                "Only the moderator who started this command can confirm it.",
+                ephemeral=True
+            )
+            return False
+
+        if not is_moderator(interaction):
+            self.finished = True
+            self.disable_all_items()
+            await interaction.response.edit_message(
+                embed=discord.Embed(
+                    title="Deletion Cancelled",
+                    description="You no longer have permission to delete this senate.",
+                    color=discord.Color.dark_gray()
+                ),
+                view=self
+            )
+            return False
+
+        return True
+
+    async def on_timeout(self):
+        if self.finished:
+            return
+
+        self.finished = True
+        self.disable_all_items()
+
+        if self.message is not None:
+            try:
+                await self.message.edit(
+                    embed=discord.Embed(
+                        title="Deletion Confirmation Expired",
+                        description=(
+                            f"No confirmation was completed in time. "
+                            f"**{self.senate_name}** was not deleted."
+                        ),
+                        color=discord.Color.dark_gray()
+                    ),
+                    view=self
+                )
+            except discord.HTTPException:
+                pass
+
+    @discord.ui.button(
+        label="Continue (1/3)",
+        style=discord.ButtonStyle.danger
+    )
+    async def continue_button(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button
+    ):
+        if self.finished:
+            await interaction.response.send_message(
+                "This deletion confirmation is no longer active.",
+                ephemeral=True
+            )
+            return
+
+        if self.stage == 1:
+            self.stage = 2
+            button.label = "Yes, I Understand (2/3)"
+            await interaction.response.edit_message(
+                embed=self.build_stage_embed(),
+                view=self
+            )
+            return
+
+        await interaction.response.send_modal(DeleteSenateFinalModal(self))
+
+    @discord.ui.button(
+        label="Cancel",
+        style=discord.ButtonStyle.secondary
+    )
+    async def cancel_button(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button
+    ):
+        self.finished = True
+        self.disable_all_items()
+        await interaction.response.edit_message(
+            embed=discord.Embed(
+                title="Deletion Cancelled",
+                description=f"**{self.senate_name}** was not deleted.",
+                color=discord.Color.dark_gray()
+            ),
+            view=self
+        )
+
+
+# Allow moderators to delete a senate (3 layers of confirmation if it has bills)
 @senate_group.command(
     name="delete",
-    description="Delete a senate that contains no bills."
+    description="Delete a senate (extra confirmation required if it has nuts)."
 )
 @app_commands.guild_only()
 @app_commands.check(is_moderator)
@@ -605,24 +879,39 @@ async def senate_delete(
 
         senate_name = senate[1]
 
-        # Attempt to delete the senate safely
+        # Attempt to delete immediately if the senate has no bills
         success = delete_senate(
             interaction.guild_id,
             senate_id
         )
 
-        if not success:
+        if success:
             await interaction.followup.send(
-                "This senate cannot be deleted because "
-                "it contains existing bills."
+                f"**{senate_name}** has been successfully deleted.",
+                allowed_mentions=discord.AllowedMentions.none()
             )
             return
 
-    # Confirm successful deletion
-    await interaction.followup.send(
-        f"**{senate_name}** has been successfully deleted.",
-        allowed_mentions=discord.AllowedMentions.none()
+        # Senate has existing bills; require 3 interactive confirmation layers
+        total_bills, open_bills, total_votes = get_senate_bill_counts(senate_id)
+
+    view = DeleteSenateConfirmView(
+        guild_id=interaction.guild_id,
+        senate_id=senate_id,
+        senate_name=senate_name,
+        invoker_id=interaction.user.id,
+        total_bills=total_bills,
+        open_bills=open_bills,
+        total_votes=total_votes
     )
+
+    message = await interaction.followup.send(
+        embed=view.build_stage_embed(),
+        view=view,
+        allowed_mentions=discord.AllowedMentions.none(),
+        wait=True
+    )
+    view.message = message
 
 
 # Reuse moderator senate autocomplete
@@ -633,13 +922,13 @@ senate_delete.autocomplete("senate_id")(
 # Allow senators to submit bills to their senate
 @bill_group.command(
     name="create",
-    description="Submit a new bill to a senate."
+    description="Submit a new nut to a senate."
 )
 @app_commands.guild_only()
 @app_commands.describe(
-    senate_id="Select the senate to submit the bill to.",
-    title="The title of the bill.",
-    description="The description of the bill."
+    senate_id="Select the senate to submit the nut to.",
+    title="The title of the nut.",
+    description="The description of the nut."
 )
 async def bill_create(
     interaction: discord.Interaction,
@@ -792,7 +1081,7 @@ async def bill_create(
             print(f"Unable to publish bill {bill_id}: {error}")
 
             await interaction.followup.send(
-                "The bill could not be posted successfully. "
+                "The nut could not be posted successfully. "
                 "Contact a moderator if the problem continues."
             )
             return
@@ -805,7 +1094,7 @@ async def bill_create(
 
     # Confirm successful bill creation
     await interaction.followup.send(
-        f"Bill #{bill_number} was successfully posted in {channel.mention}!",
+        f"Nut #{bill_number} was successfully posted in {channel.mention}!",
         ephemeral=True
     )
 
@@ -840,12 +1129,12 @@ async def senate_autocomplete(
 # Close a bill using its senate-specific bill number
 @bill_group.command(
     name="close",
-    description="Close voting on a bill."
+    description="Close voting on a nut."
 )
 @app_commands.guild_only()
 @app_commands.describe(
     senate_id="Select the senate.",
-    bill_number="The bill number within the senate."
+    bill_number="The nut number within the senate."
 )
 async def bill_close(
     interaction: discord.Interaction,
@@ -870,7 +1159,7 @@ async def bill_close(
 
         if bill_id is None:
             await interaction.followup.send(
-                "That bill does not exist in this senate."
+                "That nut does not exist in this senate."
             )
             return
 
@@ -879,7 +1168,7 @@ async def bill_close(
 
         if bill is None:
             await interaction.followup.send(
-                "That bill does not exist."
+                "That nut does not exist."
             )
             return
 
@@ -891,7 +1180,7 @@ async def bill_close(
 
         if guild_id != interaction.guild_id:
             await interaction.followup.send(
-                "That bill does not exist in this server."
+                "That nut does not exist in this server."
             )
             return
 
@@ -904,13 +1193,13 @@ async def bill_close(
 
         if not (is_admin or (is_author and is_senator)):
             await interaction.followup.send(
-                "You do not have permission to close this bill."
+                "You do not have permission to close this nut."
             )
             return
 
         if status != "open":
             await interaction.followup.send(
-                "This bill is already closed."
+                "This nut is already closed."
             )
             return
 
@@ -939,24 +1228,24 @@ async def bill_close(
 
         except (discord.HTTPException, ValueError):
             await interaction.followup.send(
-                f"Bill #{bill_number} was closed, but its "
+                f"Nut #{bill_number} was closed, but its "
                 "Discord message could not be updated."
             )
             return
 
         await interaction.followup.send(
-            f"Bill #{bill_number} has been successfully closed!"
+            f"Nut #{bill_number} has been successfully closed!"
         )
 
 # Display previously submitted bills for a senate
 @bill_group.command(
     name="list",
-    description="Display bills belonging to a senate."
+    description="Display nuts belonging to a senate."
 )
 @app_commands.guild_only()
 @app_commands.describe(
     senate_id="Select a senate.",
-    status="Filter bills by voting status."
+    status="Filter nuts by voting status."
 )
 @app_commands.choices(status=[
     app_commands.Choice(name="All", value="all"),
@@ -998,7 +1287,7 @@ async def bill_list(
 
     if not bills:
         await interaction.response.send_message(
-            "No matching bills were found.",
+            "No matching nuts were found.",
             ephemeral=True
         )
         return
@@ -1008,7 +1297,7 @@ async def bill_list(
 
     for start in range(0, len(bills), 10):
         embed = discord.Embed(
-            title=f"{senate_name} | Bills",
+            title=f"{senate_name} | Nuts",
             description=f"Filter: {status.capitalize()}",
             color=discord.Color.blue()
         )
@@ -1024,10 +1313,10 @@ async def bill_list(
             )
 
             embed.add_field(
-                name=f"Bill #{bill_number} - {title[:200]}",
+                name=f"Nut #{bill_number} - {title[:200]}",
                 value=(
                     f"Status: {bill_status.capitalize()}\n"
-                    f"[View Bill]({message_url})"
+                    f"[View Nut]({message_url})"
                 ),
                 inline=False
             )
@@ -1079,13 +1368,13 @@ bill_close.autocomplete("senate_id")(
 # Allow moderators to repair a bill's Discord message
 @bill_group.command(
     name="refresh",
-    description="Refresh a bill's message and voting buttons."
+    description="Refresh a nut's message and voting buttons."
 )
 @app_commands.guild_only()
 @app_commands.check(is_moderator)
 @app_commands.describe(
     senate_id="Select the senate.",
-    bill_number="The bill number to refresh."
+    bill_number="The nut number to refresh."
 )
 async def bill_refresh(
     interaction: discord.Interaction,
@@ -1110,7 +1399,7 @@ async def bill_refresh(
 
         if bill_id is None:
             await interaction.followup.send(
-                "That bill does not exist."
+                "That nut does not exist."
             )
             return
 
@@ -1118,7 +1407,7 @@ async def bill_refresh(
 
         if bill is None:
             await interaction.followup.send(
-                "Bill information could not be retrieved."
+                "Nut information could not be retrieved."
             )
             return
 
@@ -1165,14 +1454,14 @@ async def bill_refresh(
             print(f"Unable to refresh bill {bill_id}: {error}")
 
             await interaction.followup.send(
-                "Unable to refresh the bill. Its message may "
+                "Unable to refresh the nut. Its message may "
                 "have been deleted or permissions may be missing."
             )
             return
 
     # Confirm that the message was successfully refreshed
     await interaction.followup.send(
-        f"Bill #{bill_number} has been successfully refreshed!"
+        f"Nut #{bill_number} has been successfully refreshed!"
     )
 
 

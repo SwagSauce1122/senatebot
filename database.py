@@ -494,6 +494,31 @@ def get_expired_bills():
 
         return [row[0] for row in cursor.fetchall()]
 
+# Grab total bills, active (open) bills, and votes for a senate
+def get_senate_bill_counts(senate_id):
+    with sqlite3.connect(DATABASE_NAME) as connection:
+
+        cursor = connection.execute("""
+            SELECT COUNT(*),
+                   COALESCE(SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END), 0)
+            FROM bills
+            WHERE senate_id = ?
+        """, (senate_id,))
+        total_bills, open_bills = cursor.fetchone()
+
+        cursor = connection.execute("""
+            SELECT COUNT(*)
+            FROM votes
+            WHERE bill_id IN (
+                SELECT bill_id
+                FROM bills
+                WHERE senate_id = ?
+            )
+        """, (senate_id,))
+        total_votes = cursor.fetchone()[0]
+
+        return (total_bills, open_bills, total_votes)
+
 # Delete a senate only if it contains no bills
 def delete_senate(guild_id, senate_id):
     with sqlite3.connect(DATABASE_NAME) as connection:
@@ -516,6 +541,58 @@ def delete_senate(guild_id, senate_id):
 
         return cursor.rowcount > 0
 
+# Delete a senate along with all of its bills and votes
+def delete_senate_with_bills(guild_id, senate_id):
+    with sqlite3.connect(DATABASE_NAME) as connection:
+
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("BEGIN IMMEDIATE")
+
+        # Make sure the senate belongs to this server before deleting child rows
+        cursor = connection.execute("""
+            SELECT 1
+            FROM senates
+            WHERE guild_id = ? AND senate_id = ?
+        """, (guild_id, senate_id))
+
+        if cursor.fetchone() is None:
+            return (False, 0, 0, 0)
+
+        cursor = connection.execute("""
+            SELECT COUNT(*),
+                   COALESCE(SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END), 0)
+            FROM bills
+            WHERE senate_id = ?
+        """, (senate_id,))
+        bills_deleted, open_bills_deleted = cursor.fetchone()
+
+        cursor = connection.execute("""
+            DELETE FROM votes
+            WHERE bill_id IN (
+                SELECT bill_id
+                FROM bills
+                WHERE senate_id = ?
+            )
+        """, (senate_id,))
+        votes_deleted = cursor.rowcount
+
+        connection.execute("""
+            DELETE FROM bills
+            WHERE senate_id = ?
+        """, (senate_id,))
+
+        cursor = connection.execute("""
+            DELETE FROM senates
+            WHERE guild_id = ? AND senate_id = ?
+        """, (guild_id, senate_id))
+
+        return (
+            cursor.rowcount > 0,
+            bills_deleted,
+            open_bills_deleted,
+            votes_deleted
+        )
+
 # Remove a bill that failed to publish to Discord
 def delete_unpublished_bill(bill_id):
     with sqlite3.connect(DATABASE_NAME) as connection:
@@ -535,5 +612,3 @@ def delete_unpublished_bill(bill_id):
         """, (bill_id,))
 
         return cursor.rowcount > 0
-
-
