@@ -4,7 +4,7 @@ Maintainer: SwagSauce1122
 
 # SenateBot
 
-SenateBot is a Python Discord bot for managing independent voting bodies (senates). Senators can propose nuts and vote Yea, Nay, or Abstain. Each senate has its own membership role, posting channel, and nut numbering. Voting closes automatically after 12 hours without a new or changed vote.
+SenateBot is a Python Discord bot for managing independent voting bodies (senates). Senators can propose nuts and vote Yea, Neigh, or Abstain. Each senate has its own membership role, posting channel, and nut numbering. Voting closes automatically after 12 hours without a new or changed vote.
 
 ## 1. Requirements
 
@@ -137,7 +137,7 @@ Senate names must be 1–100 characters. Nut titles must be 1–256 characters; 
 ## 7. Voting and automatic closing
 
 - A senator submits a nut using `/bill create`. The bot posts it in the configured channel and mentions the senator role.
-- Eligible senators select Yea, Nay, or Abstain using the buttons on the nut.
+- Eligible senators select Yea, Neigh, or Abstain using the buttons on the nut.
 - Each senator has one vote per nut and may change it while voting remains open.
 - The message displays vote totals and voter mentions. Very long voter lists are shortened for Discord embed limits; the underlying votes remain in the database.
 - The 12-hour inactivity timer starts when the nut is created. Every new or changed vote resets it. Selecting the same vote again does not reset it.
@@ -213,7 +213,7 @@ If a token is accidentally exposed, reset it immediately in the Developer Portal
 - [ ] Two test senates have separate roles and channels.
 - [ ] Senators can create nuts and receive a success confirmation.
 - [ ] Nut numbering is independent for each senate.
-- [ ] Yea, Nay, and Abstain work; changing a vote updates the totals.
+- [ ] Yea, Neigh, and Abstain work; changing a vote updates the totals.
 - [ ] Unauthorized users cannot vote or manage senates.
 - [ ] New or changed votes reset the deadline; identical votes do not.
 - [ ] Manual closing disables voting.

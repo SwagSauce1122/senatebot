@@ -25,9 +25,9 @@ import discord
 import asyncio
 import time
 from database import (
-    get_bill, save_vote, 
-    get_votes, 
-    get_bill_id_from_message, 
+    get_bill, save_vote,
+    get_votes,
+    get_bill_id_from_message,
     get_bill_number,
     get_bill_deadline
 )
@@ -35,6 +35,12 @@ from database import (
 # Prevent simultaneous votes from interfering with message updates
 vote_lock = asyncio.Lock()
 
+# Display labels for vote values
+VOTE_LABELS = {
+    "yea": "Yea",
+    "nay": "Neigh",
+    "abstain": "Abstain"
+}
 
 # Construct the bill embed using current database information
 def build_bill_embed(bill_id):
@@ -104,7 +110,7 @@ def build_bill_embed(bill_id):
             value += f"\n+ {len(voters) - len(displayed)} more"
 
         embed.add_field(
-            name=f"{vote.capitalize()} ({len(voters)})",
+            name=f"{VOTE_LABELS[vote]} ({len(voters)})",
             value=value,
             inline=True
         )
@@ -197,7 +203,7 @@ async def handle_vote(interaction, vote):
         # Prevent identical votes from resetting the countdown
         if not vote_changed:
             await interaction.followup.send(
-                f"You have already voted **{vote.capitalize()}**. "
+                f"You have already voted **{VOTE_LABELS[vote]}**. "
                 "The countdown has not been reset."
             )
             return
@@ -207,7 +213,7 @@ async def handle_vote(interaction, vote):
         )
 
         await interaction.followup.send(
-            f"Your vote has been recorded as **{vote.capitalize()}**."
+            f"Your vote has been recorded as **{VOTE_LABELS[vote]}**."
         )
 
 
@@ -226,7 +232,7 @@ class VotingView(discord.ui.View):
         await handle_vote(interaction, "yea")
 
     @discord.ui.button(
-        label="Nay",
+        label="Neigh",
         style=discord.ButtonStyle.danger,
         custom_id="senate_vote_nay"
     )
@@ -240,4 +246,3 @@ class VotingView(discord.ui.View):
     )
     async def abstain(self, interaction, button):
         await handle_vote(interaction, "abstain")
-
