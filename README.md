@@ -4,7 +4,7 @@ Maintainer: SwagSauce1122
 
 # SenateBot
 
-SenateBot is a Python Discord bot for managing independent voting bodies (senates). Senators can propose bills and vote Yea, Nay, or Abstain. Each senate has its own membership role, posting channel, and bill numbering. Voting closes automatically after 12 hours without a new or changed vote.
+SenateBot is a Python Discord bot for managing independent voting bodies (senates). Senators can propose nuts and vote Yea, Neigh, or Abstain. Each senate has its own membership role, posting channel, and nut numbering. Voting closes automatically after 12 hours without a new or changed vote.
 
 ## 1. Requirements
 
@@ -107,12 +107,12 @@ For each independent senate:
 
 1. Create or select a Discord role for its senators.
 2. Assign that role to the appropriate members.
-3. Create or select a text channel for its bills.
+3. Create or select a text channel for its nuts.
 4. Ensure SenateBot can view the channel, send messages, embed links, and read message history. Channel-specific overrides can block server-wide permissions.
-5. Make the senator role mentionable if you want bill creation to notify its members. Alternatively, grant the bot the relevant mention permission only where needed. Members' notification settings may still suppress notifications.
-6. Run `/senate create` and supply the senate name, senator role, and bill channel.
+5. Make the senator role mentionable if you want nut creation to notify its members. Alternatively, grant the bot the relevant mention permission only where needed. Members' notification settings may still suppress notifications.
+6. Run `/senate create` and supply the senate name, senator role, and nut channel.
 
-Example: create a General Senate with the General Senator role and #general-bills channel. Create a separate Executive Senate with its own role and channel. Each senate has independent bill numbering and votes.
+Example: create a General Senate with the General Senator role and #general-nuts channel. Create a separate Executive Senate with its own role and channel. Each senate has independent nut numbering and votes.
 
 ## 6. Command reference
 
@@ -124,27 +124,27 @@ Discord presents command arguments as selectable fields. Select the senate from 
 | `/senate setmodrole` | role | Administrators | Configure the management role. |
 | `/senate create` | name, role, channel | Administrators/moderators | Register a senate. |
 | `/senate list` | None | Server members | List registered senates. |
-| `/senate rename` | senate_id, new_name | Administrators/moderators | Rename a senate and update its bill messages. |
-| `/senate edit` | senate_id, role (optional), channel (optional) | Administrators/moderators | Change the role or future bill channel. Supply at least one change. |
-| `/senate delete` | senate_id, confirm | Administrators/moderators | Delete a senate only if it contains no bills. |
-| `/bill create` | senate_id, title, description | Members of the selected senate | Propose and publish a bill. |
-| `/bill list` | senate_id, status (optional) | Senators of that senate or administrators/moderators | List all, open, or closed bills, with message links. |
-| `/bill close` | senate_id, bill_number | Administrators/moderators or the bill author who remains a senator | End voting manually. |
-| `/bill refresh` | senate_id, bill_number | Administrators/moderators | Repair an existing bill message and its buttons. |
+| `/senate rename` | senate_id, new_name | Administrators/moderators | Rename a senate and update its nut messages. |
+| `/senate edit` | senate_id, role (optional), channel (optional) | Administrators/moderators | Change the role or future nut channel. Supply at least one change. |
+| `/senate delete` | senate_id, confirm | Administrators/moderators | Delete a senate. If it contains nuts, requires 3 additional confirmation layers (2 buttons + typing the senate name) and deletes its nuts and votes. |
+| `/bill create` | senate_id, title, description | Members of the selected senate | Propose and publish a nut. |
+| `/bill list` | senate_id, status (optional) | Senators of that senate or administrators/moderators | List all, open, or closed nuts, with message links. |
+| `/bill close` | senate_id, bill_number | Administrators/moderators or the nut author who remains a senator | End voting manually. |
+| `/bill refresh` | senate_id, bill_number | Administrators/moderators | Repair an existing nut message and its buttons. |
 
-Senate names must be 1–100 characters. Bill titles must be 1–256 characters; descriptions must be 1–2500 characters. The `@everyone` role cannot be used as a senator or moderator role.
+Senate names must be 1–100 characters. Nut titles must be 1–256 characters; descriptions must be 1–2500 characters. The `@everyone` role cannot be used as a senator or moderator role.
 
 ## 7. Voting and automatic closing
 
-- A senator submits a bill using `/bill create`. The bot posts it in the configured channel and mentions the senator role.
-- Eligible senators select Yea, Nay, or Abstain using the buttons on the bill.
-- Each senator has one vote per bill and may change it while voting remains open.
+- A senator submits a nut using `/bill create`. The bot posts it in the configured channel and mentions the senator role.
+- Eligible senators select Yea, Neigh, or Abstain using the buttons on the nut.
+- Each senator has one vote per nut and may change it while voting remains open.
 - The message displays vote totals and voter mentions. Very long voter lists are shortened for Discord embed limits; the underlying votes remain in the database.
-- The 12-hour inactivity timer starts when the bill is created. Every new or changed vote resets it. Selecting the same vote again does not reset it.
-- The bill displays its deadline. A background task closes expired bills and disables their voting buttons. The visible update may lag slightly behind the deadline.
-- Closed bills cannot accept further votes. The bot records results; it does not automatically enact legislation or determine a passing threshold.
-- Changing a senate's role changes eligibility for existing open bills; previous votes are retained. Changing its channel affects future bills, not existing messages.
-- Bill numbers are local to each senate. Always select the correct senate when closing or refreshing a bill.
+- The 12-hour inactivity timer starts when the nut is created. Every new or changed vote resets it. Selecting the same vote again does not reset it.
+- The nut displays its deadline. A background task closes expired nuts and disables their voting buttons. The visible update may lag slightly behind the deadline.
+- Closed nuts cannot accept further votes. The bot records results; it does not automatically enact legislation or determine a passing threshold.
+- Changing a senate's role changes eligibility for existing open nuts; previous votes are retained. Changing its channel affects future nuts, not existing messages.
+- Nut numbers are local to each senate. Always select the correct senate when closing or refreshing a nut.
 
 ## 8. Hosting continuously
 
@@ -185,7 +185,7 @@ Copy-Item senate_backup.db senate.db -Force
 
 Then restart the bot. Restoring a database does not restore deleted Discord messages or reverse changes already made in Discord. Use `/bill refresh` for existing messages that need to be synchronized with the restored database. Avoid restoring old backups unless necessary.
 
-Voting data and deadlines persist across normal restarts. Expired bills are processed after the bot reconnects. While the bot is offline, users cannot submit votes through it.
+Voting data and deadlines persist across normal restarts. Expired nuts are processed after the bot reconnects. While the bot is offline, users cannot submit votes through it.
 
 ## 10. Troubleshooting
 
@@ -197,11 +197,11 @@ Voting data and deadlines persist across normal restarts. Expired bills are proc
 | Token not found | Check that `.env` is correctly named and contains `DISCORD_TOKEN`. |
 | Invalid token | Reset the token in your Developer Portal, update the secret, and restart. |
 | Slash commands missing | Verify `applications.commands` scope, successful command synchronization, and channel command permissions; reload Discord. |
-| Cannot create a bill | Check that the user has the selected senate's role and the bot has permissions in its channel. |
+| Cannot create a nut | Check that the user has the selected senate's role and the bot has permissions in its channel. |
 | Senators are not notified | Check role mentionability, bot permissions, and members' notification settings. |
-| Bill posted but command reports an error | Check `/bill list` or the destination channel before retrying to avoid duplicate bills. Inspect the terminal for interaction errors. |
+| Nut posted but command reports an error | Check `/bill list` or the destination channel before retrying to avoid duplicate nuts. Inspect the terminal for interaction errors. |
 | Voting buttons or totals look incorrect | Use `/bill refresh` as a moderator and check the terminal. |
-| Bill message was deleted | Refresh cannot recreate a deleted message. The database record remains. |
+| Nut message was deleted | Refresh cannot recreate a deleted message. The database record remains. |
 | Database disappears after deployment | Verify the working directory and persistent storage configuration. Restore a backup if available. |
 
 If a token is accidentally exposed, reset it immediately in the Developer Portal, update the private configuration, and restart the bot.
@@ -211,13 +211,13 @@ If a token is accidentally exposed, reset it immediately in the Developer Portal
 - [ ] `/ping` works.
 - [ ] Moderator role is configured.
 - [ ] Two test senates have separate roles and channels.
-- [ ] Senators can create bills and receive a success confirmation.
-- [ ] Bill numbering is independent for each senate.
-- [ ] Yea, Nay, and Abstain work; changing a vote updates the totals.
+- [ ] Senators can create nuts and receive a success confirmation.
+- [ ] Nut numbering is independent for each senate.
+- [ ] Yea, Neigh, and Abstain work; changing a vote updates the totals.
 - [ ] Unauthorized users cannot vote or manage senates.
 - [ ] New or changed votes reset the deadline; identical votes do not.
 - [ ] Manual closing disables voting.
-- [ ] `/bill refresh` works on open and closed bills.
+- [ ] `/bill refresh` works on open and closed nuts.
 - [ ] Restarting preserves the database and voting buttons.
 - [ ] Automatic closing works after 12 hours of inactivity.
 - [ ] Persistent storage and backups are configured before production use.
